@@ -1,0 +1,5 @@
+dataset,kind,rate,seed,method,macro_f1,accuracy,weighted_f1
+ua_news,asymmetric,0.2,13,noisy,0.7027504159905693,,
+ua_news,asymmetric,0.2,13,random,0.5877512496912025,0.68,0.6355168020074138
+ua_news,asymmetric,0.2,13,cleanlab_oof,0.5974617675256166,0.7233333333333334,0.6746876396248718
+ua_news,asymmetric,0.2,13,proposed,0.6338129097911916,0.7166666666666667,0.6844454008922554

@@ -20,11 +20,12 @@ PAGES.update({
     "results": st.Page(pages.results, title="Результати запуску", icon=":material/monitoring:", url_path="results"),
     "grid": st.Page(pages.grid, title="Серія експериментів", icon=":material/grid_view:", url_path="grid"),
     "history": st.Page(pages.history, title="Історія та порівняння", icon=":material/history:", url_path="history"),
+    "audit": st.Page(pages.audit, title="Експертний аудит", icon=":material/fact_check:", url_path="audit"),
     "guide": st.Page(pages.guide, title="Посібник", icon=":material/help:", url_path="guide"),
     "method": st.Page(pages.method, title="Про метод", icon=":material/menu_book:", url_path="method"),
 })
 nav = st.navigation({
-    "Дослідження": [PAGES[k] for k in ("home", "experiment", "results", "grid")],
+    "Дослідження": [PAGES[k] for k in ("home", "experiment", "results", "grid", "audit")],
     "Довідка": [PAGES[k] for k in ("guide", "history", "method")],
 })
 sidebar_footer(DEVICE.type)

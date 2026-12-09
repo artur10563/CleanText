@@ -1,9 +1,11 @@
 import json
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import streamlit as st
 
+from cleantext.analysis import collect, export, hypotheses
 from cleantext.config import NOISE_TYPES
 from cleantext.grid import run_grid
 from cleantext.runs import grid_tables, list_grids
@@ -130,6 +132,26 @@ def grid():
             c2.download_button("Усі метрики класифікації (CSV)", cls.to_csv(index=False).encode("utf-8-sig"),
                                "all_classification.csv", "text/csv", icon=":material/download:",
                                help=tip("btn_csv_cls"))
+        section("Перевірка гіпотез H1–H3", "Парні Δ за seeds, трирівневий вердикт за 95 % t-CI, поправка Холма")
+        adet, acls = collect([grids[paths.index(gsel)]])
+        hyp = hypotheses(adet, acls)
+        if hyp.empty:
+            st.info("Для гіпотез потрібні сценарії з η > 0 і методи R, C+D, S (H1) або повторне навчання (H2).")
+        else:
+            counts = hyp.verdict_label.value_counts()
+            st.caption(" · ".join(f"{k}: {v}" for k, v in counts.items()))
+            show_cols = ["hypothesis", "variant", "metric", "budget", "kind", "rate", "verdict_label", "mean_delta",
+                         "min_ci_low", "p_holm", "caveat"]
+            st.dataframe(hyp[[c for c in show_cols if c in hyp]], hide_index=True, column_config={
+                "mean_delta": NUM3("мін. середнє Δ"), "min_ci_low": NUM3("мін. нижня межа CI"), "p_holm": NUM3("p (Холм)"),
+                "rate": st.column_config.NumberColumn("η", format="%.2f")})
+            note("Вердикт «Підтверджено» вимагає, щоб нижня межа CI була вище 0 для всіх порівнянь. За 3 seeds "
+                 "інтервали широкі, тож «Недостатньо даних» — нормальний результат.", "info")
+        if st.button("Експорт зведення", icon=":material/folder_zip:", help=tip("btn_export_report")):
+            target = Path("results") / grids[paths.index(gsel)].name
+            written = export(adet, acls, target)
+            note(f"Записано {len(written)} файлів у <span class='mono'>{target}</span>.", "ok")
+
         section("Окремі сценарії")
         case = st.selectbox("Відкрити сценарій у «Результатах запуску»", sorted(det.case.unique()), key="g_case", help=tip("grid_case"))
         if st.button("Відкрити сценарій", icon=":material/open_in_new:", help=tip("btn_open")):

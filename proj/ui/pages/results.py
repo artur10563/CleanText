@@ -146,7 +146,21 @@ def _tab_data(run):
     src = stats["source"]
     note(f"Джерело: <b>{esc(src.get('repo'))}</b>; пул train = {src.get('pool_train')}, пул test = {src.get('pool_test')}. "
          "Для UA-News пул сформовано буферним перемішуванням потоку Hugging Face (не тотожно глобальній випадковій "
-         "вибірці). Нормалізовані повні дублікати вилучено з пріоритетом test → val → train; майже-дублікати не контролюються.", "info")
+         "вибірці). Нормалізовані повні дублікати вилучено з пріоритетом test → val → train.", "info")
+    nd = stats.get("near_duplicates")
+    section("Майже-дублікати між вибірками")
+    if nd is None:
+        st.caption("Запуск виконано до введення контролю майже-дублікатів.")
+    else:
+        ev = nd["eval_texts_with_near_duplicate"]
+        st.caption(f"Поріг косинуса: {nd['threshold']} · дія: {nd['action']} · пар: {nd['pairs']} · "
+                   f"оцінювальних текстів із двійником у train: "
+                   + (", ".join(f"{k} – {v}" for k, v in ev.items()) or "0") +
+                   f" · вилучено з train: {nd['dropped_from_train']}")
+        pairs_path = run.path / "near_duplicates.csv"
+        if nd["pairs"] and pairs_path.exists():
+            st.dataframe(pd.read_csv(pairs_path).head(30), hide_index=True,
+                         column_config={"cosine": st.column_config.NumberColumn("косинус", format="%.3f")})
     if run.train is not None and A["z"].sum() > 0:
         section("Приклади навмисно змінених міток")
         tr = run.train.set_index("id")

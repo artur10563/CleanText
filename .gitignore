@@ -400,3 +400,15 @@ FodyWeavers.xsd
 # JetBrains Rider
 *.sln.iml
 /proj/.streamlit
+
+/data/cache/
+/runs/
+/__pycache__/
+*.pyc
+/colab/v4/_kaggle_stage/
+/colab/v4/_watch.log
+/proj/tests/results
+/proj/spec
+/proj/runs
+/proj/plans
+/proj/krm

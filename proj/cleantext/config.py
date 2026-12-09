@@ -45,6 +45,8 @@ class ExperimentConfig:
     n_val: int = 200
     n_test: int = 300
     n_calib: int = 350                   # калібрувальна підвибірка (окрема від train/val/test)
+    near_dup_action: str = "report"      # off / report / drop_from_train: майже-дублікати між train та оцінювальними вибірками
+    near_dup_threshold: float = 0.95     # косинус подань, з якого пара вважається майже-дублікатом
     # шум
     noise_type: str = "semantic"
     noise_rate: float = 0.20
@@ -113,6 +115,8 @@ class ExperimentConfig:
         assert 0 < self.weight_min <= 1 and self.weight_power > 0 and self.weight_scope in ("top_k", "all")
         assert 50 <= self.aum_percentile < 100, "перцентиль AUM має бути в [50; 100)"
         assert self.oof_folds >= 2 and self.epochs >= 1
+        assert self.near_dup_action in ("off", "report", "drop_from_train"), self.near_dup_action
+        assert 0.5 < self.near_dup_threshold <= 1.0
 
 
 PRESETS = {

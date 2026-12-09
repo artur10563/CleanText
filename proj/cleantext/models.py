@@ -144,11 +144,16 @@ def _fit_bert(cfg, texts, y, num_labels, seed, epochs, track, val, progress, sam
         return tok(list(tx), truncation=True, max_length=cfg.max_length, padding="max_length",
                    return_tensors="pt")
 
+    def trim(batch):
+        """Динамічний padding: відсікає хвіст, де маска лише з нулів (результат не змінюється)."""
+        width = int(batch["attention_mask"].sum(dim=1).max())
+        return {k: v[:, :width] for k, v in batch.items()}
+
     def batches_of(enc):
         def it():
             n = enc["input_ids"].shape[0]
             for s in range(0, n, cfg.bert_batch_size * 2):
-                yield {k: v[s:s + cfg.bert_batch_size * 2].to(DEVICE) for k, v in enc.items()}
+                yield trim({k: v[s:s + cfg.bert_batch_size * 2] for k, v in enc.items()})
         return it
 
     class Wrap(nn.Module):
@@ -156,8 +161,12 @@ def _fit_bert(cfg, texts, y, num_labels, seed, epochs, track, val, progress, sam
             super().__init__(); self.m = m
 
         def forward(self, b):
-            return self.m(**b).logits
+            b = {k: v.to(DEVICE) for k, v in b.items()}
+            with torch.autocast("cuda", dtype=torch.float16, enabled=use_amp):
+                return self.m(**b).logits
 
+    use_amp = DEVICE.type == "cuda"      # fp16 лише на GPU; на CPU обчислення в float32
+    scaler = torch.amp.GradScaler("cuda", enabled=use_amp)
     wrapped = Wrap(model)
     enc = encode(texts)
     yt = torch.as_tensor(y, dtype=torch.long)
@@ -176,15 +185,18 @@ def _fit_bert(cfg, texts, y, num_labels, seed, epochs, track, val, progress, sam
         total, nb = 0.0, 0
         for s in range(0, len(perm), cfg.bert_batch_size):
             idx = torch.as_tensor(perm[s:s + cfg.bert_batch_size])
-            batch = {k: v[idx].to(DEVICE) for k, v in enc.items()}
+            batch = trim({k: v[idx] for k, v in enc.items()})
             opt.zero_grad(set_to_none=True)
+            logits = wrapped(batch)
             if wt is None:
-                loss = model(**batch, labels=yt[idx].to(DEVICE)).loss
+                loss = F.cross_entropy(logits.float(), yt[idx].to(DEVICE))
             else:
-                loss = _weighted_ce(model(**batch).logits, yt[idx].to(DEVICE), wt[idx].to(DEVICE))
-            loss.backward()
+                loss = _weighted_ce(logits.float(), yt[idx].to(DEVICE), wt[idx].to(DEVICE))
+            scaler.scale(loss).backward()
+            scaler.unscale_(opt)
             torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
-            opt.step()
+            scaler.step(opt)
+            scaler.update()
             total += float(loss.detach()); nb += 1
             if progress:
                 progress(ep + (s + len(idx)) / len(perm), epochs)

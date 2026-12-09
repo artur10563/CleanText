@@ -166,6 +166,8 @@ def test_pipeline_aum_artifacts(run_variants):
     assert "aum" in set(boot.versus)
     ex = pd.read_csv(out / "review_candidates_for_experts.csv")
     assert not {"aum", "confidence"} & set(ex.columns)
+    assert list(ex.columns) == ["id", "text", "observed_label"]               # без proposed_risk і rank
+    assert not ex["id"].is_monotonic_increasing and ex["id"].nunique() == len(ex)
 
 
 @pytest.mark.slow

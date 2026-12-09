@@ -27,13 +27,15 @@ run.bat                      :: або: py -m streamlit run app.py
 ```bat
 py cli.py --dataset ua_news --noise semantic --rate 0.2 --preset quick
 py cli.py --dataset uareviews --task intent --grid --types symmetric asymmetric semantic --rates 0.1 0.2 0.3 0.4 --seeds 13 42 77
+py cli.py summarize runs/grid_* --out results/main_mlp   :: зведення серій, парні Δ, вердикти H1–H3, рисунки
+py cli.py --dataset ua_news --near-dup drop_from_train   :: майже-дублікати: off | report (за замовч.) | drop_from_train
 ```
 
 ## Тестування
 
 ```bat
 py -m pip install -r requirements-dev.txt
-py -m pytest -q                 :: швидкі unit-тести (≈10 с): шум, ознаки C/D/S, метрики, дублікати, калібрування, формули за docx
+py -m pytest -q                 :: швидкі unit-тести: шум, ознаки C/D/S, метрики, дублікати, калібрування, аналіз серій, аудит, формули за docx
 py -m pytest -q -m slow         :: наскрізні тести, схеми артефактів і сторінки UI на синтетичному корпусі (≈1,5 хв)
 py -m pytest -q -m "slow or not slow"   :: усі тести
 ```
@@ -48,13 +50,14 @@ py -m pytest -q -m "slow or not slow"   :: усі тести
 |---|---|
 | Новий експеримент | Корпус (UA-News, UAReviews, власний CSV), тип і рівень шуму, ваги α/β/γ, k, бюджет q, архітектура мережі (MLP на TF-IDF або DistilBERT), Cleanlab OOF, перенавчання, oracle |
 | Результати запуску | Дані та шум, криві навчання, метрики виявлення (AP, PR-AUC, ROC-AUC, Precision@K, Recall@K), PR-криві, бутстреп ΔAP, динаміка за епохами, абляція й аналіз чутливості ваг, Macro-F1 після очищення з 95 % CI, баланс класів серед вилучених, аналіз хибних спрацювань, реєстр кандидатів для експертів, маніфест і ZIP |
-| Серія експериментів | Матриця типи шуму × η × seeds, середні ± std, парні ΔAP з t-інтервалами, таблиця у форматі розділу 11 плану |
+| Серія експериментів | Матриця типи шуму × η × seeds, середні ± std, парні ΔAP з t-інтервалами, таблиця у форматі розділу 11 плану, вердикти H1–H3 з поправкою Холма, експорт зведення |
+| Експертний аудит | Сліпа стратифікована вибірка для двох експертів, κ / PABAK, узгодження, метрики методів на реальних помилках (інструкція: `spec/ANNOTATION_GUIDE.md`) |
 | Історія та порівняння | Перелік запусків і зведене порівняння методів |
-| Про метод | Постановка, формули, протокол, джерела |
+| Про метод | Постановка, формули, калібрування, зважування, контроль даних, аудит, протокол, джерела |
 
 ## Артефакти запуску (`runs/<дата>_<корпус>_<шум>_<η>_s<seed>/`)
 
-`run_manifest.json`, `learning_log.csv`, `detection_metrics.csv`, `classification_metrics.csv`, `epoch_detection_metrics.csv`, `budget_curve.csv`, `bootstrap_delta_ap.csv`, `oof_probabilities.npy`, `arrays.npz`, `review_candidates_research_only.csv`, `review_candidates_for_experts.csv` (сліпий реєстр), `train/val/test.parquet`.
+`run_manifest.json`, `learning_log.csv`, `detection_metrics.csv`, `classification_metrics.csv`, `epoch_detection_metrics.csv`, `budget_curve.csv`, `bootstrap_delta_ap.csv`, `oof_probabilities.npy`, `arrays.npz`, `review_candidates_research_only.csv`, `review_candidates_for_experts.csv` (сліпий реєстр: без ризику й рангу, перемішаний), `near_duplicates.csv`, `audit/` (після формування вибірки), `train/val/test.parquet`. У маніфесті – версії бібліотек, модель GPU, ревізії Hugging Face, похідні seeds.
 
 ## Структура коду
 
@@ -70,6 +73,11 @@ cleantext/scoring.py   — C, D, S, R, Loss, margin, Cleanlab
 cleantext/metrics.py   — метрики виявлення й класифікації, бутстреп
 cleantext/pipeline.py  — повний конвеєр E0–E5 і збереження результатів
 cleantext/grid.py      — серії експериментів
+cleantext/analysis.py  — зведення серій, парні Δ, вердикти H1–H3, експорт
+cleantext/dedup.py     — майже-дублікати між вибірками
+cleantext/audit.py     — експертний аудит (вибірка, κ, метрики на реальних помилках)
+cleantext/provenance.py— обладнання, ревізії HF, похідні seeds
+spec/COMPLIANCE.md     — таблиця відповідності вимогам
 ui/                    — тема, графіки, форми та сторінки
 ```
 

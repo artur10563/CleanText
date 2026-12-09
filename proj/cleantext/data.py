@@ -48,6 +48,7 @@ class Corpus:
     labels: list[str]
     stats: dict = field(default_factory=dict)
     calib: pd.DataFrame | None = None      # калібрувальна підвибірка: неперетинна з train/val/test
+    near_dups: pd.DataFrame | None = None  # майже-дублікати train ↔ оцінювальні вибірки (звіт)
 
     @property
     def num_labels(self) -> int:

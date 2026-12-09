@@ -17,6 +17,7 @@ from .aum import compute_aum
 from .calibration import calibrate_weights
 from .config import RUNS_DIR, ExperimentConfig
 from .data import load_corpus
+from . import dedup, provenance
 from .embeddings import compute_embeddings, nearest_neighbours
 from .metrics import (bootstrap_ap_diff, bootstrap_f1_diff, clf_metrics, detection_metrics,
                       precision_at_curve, top_k)
@@ -71,6 +72,12 @@ def _versions():
 
 def prepare_data(cfg: ExperimentConfig, log=print, csv_df=None):
     corpus = load_corpus(cfg, log=log, csv_df=csv_df)
+    if cfg.near_dup_action != "off":
+        pairs = dedup.cross_split_report(corpus, cfg.embedding, cfg.near_dup_threshold, log=log)
+        dropped = dedup.drop_from_train(corpus, pairs) if cfg.near_dup_action == "drop_from_train" and len(pairs) else 0
+        corpus.near_dups = pairs
+        corpus.stats["near_duplicates"] = dedup.summary(pairs, cfg.near_dup_threshold, cfg.near_dup_action, dropped)
+        log(f"Майже-дублікати (косинус ≥ {cfg.near_dup_threshold}): пар {len(pairs)}, вилучено з train {dropped}")
     emb = compute_embeddings(corpus.train.text.tolist(), cfg.embedding, log=log)
     neighbours = nearest_neighbours(emb, max(cfg.k_neighbors + 1, 35))
     return corpus, emb, neighbours
@@ -311,7 +318,8 @@ def run_experiment(cfg: ExperimentConfig, log=print, on_progress=None, csv_df=No
             report["cleanlab_flag"] = cl_flags
     report = report.sort_values("proposed_risk", ascending=False)
     report.to_csv(out_dir / "review_candidates_research_only.csv", index=False, encoding="utf-8-sig")
-    report[["id", "text", "observed_label", "proposed_risk", "rank"]].to_csv(
+    # Сліпий реєстр: без ризику й рангу, порядок перемішано (порядок відсортованого звіту видав би ранжування).
+    report[["id", "text", "observed_label"]].sample(frac=1, random_state=cfg.seed).to_csv(
         out_dir / "review_candidates_for_experts.csv", index=False, encoding="utf-8-sig")
 
     learning_log.to_csv(out_dir / "learning_log.csv", index=False)
@@ -340,6 +348,8 @@ def run_experiment(cfg: ExperimentConfig, log=print, on_progress=None, csv_df=No
         for name, df in (("train", train), ("val", val), ("test", test)):
             df.to_parquet(out_dir / f"{name}.parquet", index=False)
 
+    if corpus.near_dups is not None:
+        corpus.near_dups.to_csv(out_dir / "near_duplicates.csv", index=False)
     manifest = {
         "created": datetime.now().isoformat(timespec="seconds"),
         "config": cfg.to_dict(),
@@ -356,6 +366,9 @@ def run_experiment(cfg: ExperimentConfig, log=print, on_progress=None, csv_df=No
         "actual_injected_noise_rate": float(z.mean()),
         "n_corrupted": int(z.sum()),
         "device": str(DEVICE),
+        "hardware": provenance.hardware(),
+        "hf_revisions": provenance.hf_revisions(cfg),
+        "derived_seeds": provenance.derived_seeds(cfg),
         "timings": timings,
         "removed_ids": removed_ids,
         "downweighted_ids": downweighted_ids,

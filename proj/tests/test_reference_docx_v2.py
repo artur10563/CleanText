@@ -120,12 +120,12 @@ def test_manifest_stores_required_reproducibility_fields(run_variants):
     assert tr.sum() == m["data"]["sizes"]["train"]
 
 
-@pytest.mark.xfail(reason="Ревізії HF-датасетів/моделей і параметри токенізації ще не зберігаються — крок 6",
-                   strict=True)
 @pytest.mark.slow
 def test_manifest_stores_model_revisions(run_variants):
+    """docx розд. 7: версії моделей/бібліотек, GPU, seeds; ревізії HF – sha або "unknown" (офлайн)."""
     m = json.loads((run_variants["full"] / "run_manifest.json").read_text(encoding="utf-8"))
-    assert "dataset_revision" in m["data"]["source"] and "tokenizer" in m["config"]
+    assert isinstance(m["hf_revisions"], dict) and {"gpu", "cpu_count"} <= set(m["hardware"])
+    assert m["derived_seeds"]["calibration_model"] == m["config"]["calib_seed"] + 999
 
 
 @pytest.mark.slow
@@ -151,8 +151,6 @@ def test_expert_register_hides_risk_components_and_truth(run_variants):
     assert not forbidden & set(ex.columns)
 
 
-@pytest.mark.xfail(reason="Реєстр для експертів ще містить proposed_risk і rank (docx розд. 9: приховати Rᵢ) — крок 7",
-                   strict=True)
 @pytest.mark.slow
 def test_expert_register_hides_R_and_rank(run_variants):
     ex = pd.read_csv(run_variants["full"] / "review_candidates_for_experts.csv")
